@@ -980,6 +980,14 @@
     <string name="setup_save_and_use_hotspot">儲存熱點資訊並使用此模式</string>
     <string name="setup_save_details">儲存資訊</string>
     <string name="setup_saved_details_hint">你的資訊會被保留。變更將於下次連線時生效。</string>
+    <string name="setup_iccoa_card">ICCOA CarLink（手機投屏）</string>
+    <string name="setup_iccoa_name_label">手機顯示的車機名稱</string>
+    <string name="setup_iccoa_name_save">儲存名稱</string>
+    <string name="setup_iccoa_name_invalid">請輸入 1-20 個字元（UTF-8 不超過 32 位元組）</string>
+    <string name="setup_iccoa_band_label">5G 頻段（通道）</string>
+    <string name="setup_iccoa_band_auto">自動</string>
+    <string name="setup_iccoa_band_hint">本機 P2P 驅動不接受 36/5180；自動會使用 149。修改後 SDK 會重新啟動。</string>
+    <string name="setup_iccoa_saved">已儲存，正在重新啟動 CarLink…</string>
     <string name="setup_select_mode">2 · 選擇上方設定</string>
     <string name="setup_show_password">顯示密碼</string>
     <string name="setup_system_settings_access_allowed">已允許存取系統設定</string>

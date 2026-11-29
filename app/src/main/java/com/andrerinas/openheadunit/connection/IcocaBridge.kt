@@ -128,6 +128,12 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         _state.update { it.copy(pinCode = null) }
     }
 
+    /** Rebuilds the SDK config after the user changes the advertised car name or P2P channel. */
+    fun applyIccoaSettings() {
+        AppLog.i("ICCOA: applyIccoaSettings()")
+        manager.reloadConfig()
+    }
+
     /** Native screen size handed to the SDK; drives the negotiated stream resolution. */
     fun setScreenSize(width: Int, height: Int) = manager.setScreenSize(width, height)
 

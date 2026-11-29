@@ -1,6 +1,7 @@
 package com.andrerinas.openheadunit.main
 
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
@@ -12,6 +13,7 @@ import android.widget.*
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
+import com.andrerinas.openheadunit.App
 import com.andrerinas.openheadunit.R
 import com.andrerinas.openheadunit.utils.AppPermissions
 import com.andrerinas.openheadunit.utils.Settings
@@ -61,6 +63,65 @@ class ConnectionSetupFragment : Fragment() {
         })
         text(root, getString(R.string.setup_intro), 28)
         text(root, getString(R.string.setup_saved_details_hint), 16)
+        card(root, getString(R.string.setup_iccoa_card)) { box ->
+            text(box, getString(R.string.setup_iccoa_name_label), 16)
+            val nameField = EditText(requireContext()).apply {
+                setText(settings.iccoaCarName)
+                hint = "MiAutoCar"
+                setSingleLine()
+                setTextColor(color(R.color.da_text))
+                setHintTextColor(color(R.color.da_muted))
+            }
+            box.addView(nameField, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+            button(box, getString(R.string.setup_iccoa_name_save)) {
+                val value = nameField.text.toString().trim()
+                val bytes = value.toByteArray(Charsets.UTF_8).size
+                if (value.isEmpty() || value.length > 20 || bytes > 32) {
+                    nameField.error = getString(R.string.setup_iccoa_name_invalid)
+                } else {
+                    settings.iccoaCarName = value
+                    applyIccoaSettings()
+                    Toast.makeText(requireContext(), getString(R.string.setup_iccoa_saved), Toast.LENGTH_SHORT).show()
+                }
+            }
+            text(box, getString(R.string.setup_iccoa_band_label), 16)
+            val options = listOf(
+                0 to getString(R.string.setup_iccoa_band_auto),
+                149 to "5G 149",
+                153 to "5G 153",
+                157 to "5G 157",
+                161 to "5G 161",
+                165 to "5G 165"
+            )
+            for (row in options.chunked(3)) {
+                val line = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+                box.addView(line)
+                for ((channel, label) in row) {
+                    val selected = settings.iccoa5gChannel == channel
+                    val chip = MaterialButton(requireContext()).apply {
+                        text = label
+                        isAllCaps = false
+                        textSize = 15f
+                        minHeight = dp(48)
+                        cornerRadius = dp(14)
+                        backgroundTintList = ColorStateList.valueOf(color(if (selected) R.color.da_accent else R.color.da_surface))
+                        setTextColor(color(if (selected) R.color.da_background else R.color.da_text))
+                        strokeWidth = dp(1)
+                        strokeColor = ColorStateList.valueOf(color(if (selected) R.color.da_accent else R.color.da_muted))
+                        setOnClickListener {
+                            settings.iccoa5gChannel = channel
+                            applyIccoaSettings()
+                            render()
+                        }
+                    }
+                    line.addView(chip, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                        marginEnd = dp(6)
+                        topMargin = dp(6)
+                    })
+                }
+            }
+            text(box, getString(R.string.setup_iccoa_band_hint), 15)
+        }
         card(root, getString(R.string.setup_choose_connection)) { box ->
             val options = listOf(
                 Triple(1, getString(R.string.setup_built_in_car_hotspot), getString(R.string.setup_car_hotspot_hint)),
@@ -129,6 +190,11 @@ class ConnectionSetupFragment : Fragment() {
             text(box, getString(R.string.setup_usb_instructions), 16)
         }
         scroll?.post { scroll.scrollTo(0, previousScroll) }
+    }
+
+    private fun applyIccoaSettings() {
+        runCatching { App.provide(requireContext()).icocaBridge.applyIccoaSettings() }
+            .onFailure { Toast.makeText(requireContext(), it.message ?: "CarLink restart failed", Toast.LENGTH_SHORT).show() }
     }
 
     private fun selectMode(mode: Int) {
