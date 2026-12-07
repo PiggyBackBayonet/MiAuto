@@ -957,6 +957,14 @@
     <string name="setup_not_set">Not set</string>
     <string name="setup_intro">Set up once. Ready for the next drive.</string>
     <string name="setup_saved_details_hint">Your details stay saved. Changes apply to the next connection.</string>
+    <string name="setup_iccoa_card">ICCOA CarLink (phone projection)</string>
+    <string name="setup_iccoa_name_label">Car name shown on the phone</string>
+    <string name="setup_iccoa_name_save">Save name</string>
+    <string name="setup_iccoa_name_invalid">Enter 1-20 characters (UTF-8 up to 32 bytes)</string>
+    <string name="setup_iccoa_band_label">5G band (channel)</string>
+    <string name="setup_iccoa_band_auto">Auto</string>
+    <string name="setup_iccoa_band_hint">36/5180 is rejected by this head unit\'s P2P driver; Auto uses 149. The SDK restarts after a change.</string>
+    <string name="setup_iccoa_saved">Saved. Restarting CarLink…</string>
     <string name="setup_choose_connection">1 · Choose your connection</string>
     <string name="setup_built_in_car_hotspot">Built-in car hotspot</string>
     <string name="setup_car_hotspot_hint">Use the car’s own hotspot. Select 5 GHz in car settings if available.</string>
