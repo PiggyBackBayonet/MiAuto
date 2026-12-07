@@ -1,3 +1,41 @@
+# MiAuto 0.1.4 — 2026-12-07
+
+## Installation no longer collides with DiAuto-derived apps (#4)
+
+`AndroidManifest.xml` declared `com.andrerinas.openheadunit.permission.NAVIGATION_UPDATE` at
+`signature` level. The contract module's `HeadUnit.packageName` is `com.andrerinas.headunitrevived`
+(`contract/src/main/java/com/andrerinas/openheadunit/contract/HeadUnitIntent.kt:15`), so a head unit
+that already carried that app refused to install MiAuto with `INSTALL_FAILED_DUPLICATE_PERMISSION`
+(the logcat is in #4). The custom `<permission>` declaration has been removed, and
+`AapNavigationHelper` now uses one permission constant in every build type. `aapt dump permissions`
+on the release APK shows no custom permission.
+
+## 5 GHz P2P channel is configurable; channel 36 is no longer forced (#46/#55/#45)
+
+Adapted from PR #59: the connection setup page gains an ICCOA card with an editable car name and a
+5 GHz channel selector (Auto / 149 / 153 / 157 / 161 / 165). Auto excludes 36/5180, which some
+head-unit P2P drivers reject as a GO channel and which surfaced as SDK error 10003. The
+self-triggered 10008 emitted by our own `stopAdvertise()` is ignored for 1.5 s so re-advertising is
+not counted as a fresh wireless failure. The SDK config is rebuilt after a change.
+
+## A resized Surface now re-configures the decoder (#62/#19/#53)
+
+Adapted from zslgod/MiAuto (AGPL-3.0): `surfaceCreated` no longer binds an unlaid-out Surface;
+`surfaceChanged` passes its real pixel size to `setSurface(surface, w, h)`. The same Surface with a
+different size now pauses and re-binds instead of being ignored, and `startCast` uses the
+four-argument overload with `IAppSurfaceStateListener` so "link up" and "first frame decoded"
+are distinguishable in diagnostics. The chosen-aspect / letterbox part of that fork was **not** taken.
+
+## Verified / not verified
+
+Verified here: 727 unit tests pass, localization check (966 resources × 4 locales),
+`assembleGithubRelease`, `aapt dump permissions` (no custom permission), versionCode 5 /
+versionName 0.1.4, signing certificate SHA-256 `2dbd314e…c3373` (unchanged from 0.1.0–0.1.3).
+
+Not verified here: a real head unit or phone end-to-end. The 5 GHz channel, the car-name reflection
+and mid-session rotation still need hardware regression. The PR #59 author reported reaching 100%
+on channel 153 on their own test device; that is the author's evidence, not ours.
+
 # MiAuto 0.1.3 — 2026-11-03
 
 ## The negotiated canvas was wrong on any panel that is not 1920x720
