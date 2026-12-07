@@ -23,6 +23,14 @@ the phone, and the car needs no companion account, dongle, cable, root or firmwa
 
 ![The car waiting with a 6-digit pairing code, and the CarWith session name](site/assets/connect.png)
 
+## What's new in 0.1.4
+
+- **Installation conflict fixed.** MiAuto no longer declares the Android Auto navigation permission inherited from DiAuto-derived apps, so it installs on head units that already carry one (#4).
+- **5 GHz channel selection.** Connection setup can set the car name shown to the phone and pick a 5 GHz P2P channel; Auto avoids channel 36, which some head units reject and which surfaced as error 10003 (#46/#55). Adapted from PR #59.
+- **Surface resize re-binds the decoder.** Rotating or returning to projection no longer leaves the decoder writing into a stale-sized buffer (#62/#19). Adapted from zslgod/MiAuto.
+
+Verified: 727 unit tests, release build and signing checks. Not verified: real head-unit end-to-end for these changes.
+
 ## What's new in 0.1.3
 
 Two fixes taken from [guo-zhc/MiAuto](https://gitee.com/guo-zhc/MiAuto), an independent fork of
