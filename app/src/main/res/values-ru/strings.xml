@@ -889,6 +889,14 @@
     <string name="setup_not_set">Не задано</string>
     <string name="setup_intro">Настройте один раз — и в путь.</string>
     <string name="setup_saved_details_hint">Данные сохраняются. Изменения вступят в силу при следующем подключении.</string>
+    <string name="setup_iccoa_card">ICCOA CarLink (проекция телефона)</string>
+    <string name="setup_iccoa_name_label">Имя автомобиля, видимое на телефоне</string>
+    <string name="setup_iccoa_name_save">Сохранить имя</string>
+    <string name="setup_iccoa_name_invalid">Введите от 1 до 20 символов (UTF-8 до 32 байт)</string>
+    <string name="setup_iccoa_band_label">Диапазон 5 ГГц (канал)</string>
+    <string name="setup_iccoa_band_auto">Авто</string>
+    <string name="setup_iccoa_band_hint">Драйвер P2P этого устройства отклоняет канал 36/5180; в режиме Авто используется 149. После изменения SDK перезапускается.</string>
+    <string name="setup_iccoa_saved">Сохранено. Перезапуск CarLink…</string>
     <string name="setup_choose_connection">1 · Выберите подключение</string>
     <string name="setup_built_in_car_hotspot">Встроенная точка доступа автомобиля</string>
     <string name="setup_car_hotspot_hint">Используйте точку доступа автомобиля. По возможности выберите 5 ГГц в настройках машины.</string>

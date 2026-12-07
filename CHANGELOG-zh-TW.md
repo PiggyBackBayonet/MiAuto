@@ -1,3 +1,31 @@
+# MiAuto 0.1.4 — 2026-12-07
+
+## 安裝不再與 DiAuto 衍生包衝突（#4）
+
+`AndroidManifest.xml` 原先宣告 `signature` 級的
+`com.andrerinas.openheadunit.permission.NAVIGATION_UPDATE`；contract 模組的
+`HeadUnit.packageName` 卻是 `com.andrerinas.headunitrevived`，因此車上已安裝該應用時，
+MiAuto 會以 `INSTALL_FAILED_DUPLICATE_PERMISSION` 安裝失敗（#4 有 logcat）。现已移除該自訂
+`<permission>`，`AapNavigationHelper` 在所有建置類型下只用同一個權限常數。
+
+## 可選 5 GHz 頻道，不再強推 36（#46/#55/#45）
+
+採納 PR #59：連線設定頁新增 ICCOA 卡片，可改手機看到的車機名稱，並選擇 5 GHz P2P 頻道
+（自動 / 149 / 153 / 157 / 161 / 165）。自動模式排除 36/5180 —— 部分車機 P2P 驅動拒絕將其作為
+GO 頻道，表現為 SDK 錯誤碼 10003。自己 `stopAdvertise()` 觸發的 10008 在 1.5 秒內忽略。
+
+## Surface 尺寸變化會重新設定解碼器（#62/#19/#53）
+
+摘取 zslgod/MiAuto（AGPL-3.0）的這部分：`surfaceCreated` 不再綁定尚未配置的 Surface；
+`surfaceChanged` 把真實像素尺寸傳給 `setSurface(surface, w, h)`；`startCast` 改用帶
+`IAppSurfaceStateListener` 的四參數重載。該 fork 的顯示比例 / 黑邊部分**未**採納。
+
+## 已驗證 / 未驗證
+
+已驗證：727 個單元測試通過；本地化檢查（966 條 × 4 語言）；`assembleGithubRelease` 通過；
+`aapt dump permissions` 無自訂權限；versionCode 5 / versionName 0.1.4；簽章指紋與 0.1.0–0.1.3 一致。
+
+未驗證：沒有真車 / 真手機端到端。5 GHz 頻道、車機名稱反射、工作階段中旋轉仍需實車回歸。
 # MiAuto 0.1.3 — 2026-11-03
 
 這一版兩項改進都來自 [guo-zhc/MiAuto](https://gitee.com/guo-zhc/MiAuto)（本專案 0.1.1 的獨立二開分支）。

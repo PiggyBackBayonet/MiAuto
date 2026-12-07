@@ -560,6 +560,24 @@ class Settings(private val context: Context) {
         get() = prefs.getString("vehicle-display-name", "DiAuto")!!
         set(value) { prefs.edit().putString("vehicle-display-name", value).apply() }
 
+    /**
+     * Name advertised to the phone over ICCOA CarLink (BLE scan response / car_name).
+     * The SDK's own Device.getPName() is hard-coded to MiAutoCar, so IccoaManager applies
+     * this value to the SDK's UCarConnectProxy via reflection before advertising.
+     */
+    var iccoaCarName: String
+        get() = prefs.getString("iccoa-car-name", "MiAutoCar")!!.ifBlank { "MiAutoCar" }
+        set(value) { prefs.edit().putString("iccoa-car-name", value).apply() }
+
+    /**
+     * ICCOA 5 GHz P2P channel: 0 = automatic (149/153/157/161/165), otherwise a single
+     * channel in 36..165. 36/5180 is deliberately not offered because some head-unit P2P
+     * drivers reject it as a GO channel.
+     */
+    var iccoa5gChannel: Int
+        get() = prefs.getInt("iccoa-5g-channel", 0)
+        set(value) { prefs.edit().putInt("iccoa-5g-channel", value).apply() }
+
     var vehicleMake: String
         get() = prefs.getString("vehicle-make", "Google")!!
         set(value) { prefs.edit().putString("vehicle-make", value).apply() }

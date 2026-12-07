@@ -49,9 +49,10 @@
         android:name="android.hardware.bluetooth_le"
         android:required="false" />
 
-    <permission
-        android:name="com.andrerinas.openheadunit.permission.NAVIGATION_UPDATE"
-        android:protectionLevel="signature" />
+    <!-- Do not declare a custom NAVIGATION_UPDATE permission here. The contract module's
+         HeadUnit.packageName is com.andrerinas.headunitrevived, so this name collides with
+         DiAuto-derived apps and makes installation fail with INSTALL_FAILED_DUPLICATE_PERMISSION
+         (issue #4). MiAuto's ICCOA flow does not consume the Android Auto navigation broadcast. -->
 
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />

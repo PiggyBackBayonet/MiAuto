@@ -9,6 +9,7 @@ import android.util.Log;
 import android.view.Surface;
 
 import com.share.connect.WifiOwnerConfig;
+import com.ucar.vehiclesdk.IAppSurfaceStateListener;
 import com.ucar.vehiclesdk.ICarConnectListener;
 import com.ucar.vehiclesdk.ICarInitCallback;
 import com.ucar.vehiclesdk.IPhoneDataListener;
@@ -16,6 +17,8 @@ import com.ucar.vehiclesdk.UCarAdapter;
 import com.ucar.vehiclesdk.UCarCommon;
 import com.ucar.vehiclesdk.UCarConfig;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Random;
 
@@ -96,6 +99,22 @@ public class IccoaManager {
     /** 已经交给 SDK 的那块 Surface。与 {@link #surface} 不同即意味着「换了一块，必须重绑」。 */
     private Surface castSurface = null;
 
+    /** 已绑定 Surface 的实际像素尺寸：同一块 Surface 被重新布局时也要重配解码器。 */
+    private int castSurfaceW = 0, castSurfaceH = 0;
+
+    /**
+     * SDK 在第一帧解码并送入 Surface 后才回调 onSurfaceReady()。
+     * 用它区分「链路通了」和「画面真的出来了」：日志里没有这一行，问题就在收流/解码。
+     */
+    private final IAppSurfaceStateListener surfaceStateListener = new IAppSurfaceStateListener() {
+        @Override
+        public void onSurfaceReady() {
+            firstFrameSeen = true;
+            log("SDK onSurfaceReady —— 首帧已解码并送入 Surface");
+        }
+    };
+    private volatile boolean firstFrameSeen = false;
+
     /** {@link #tryStartCast()} 的重试预算（×500ms = 最长 10 秒）。 */
     private static final int CAST_RETRY_MAX = 20;
     private int castRetry = 0;
@@ -132,8 +151,45 @@ public class IccoaManager {
      */
     private static final boolean SUPPORT_SOFT_AP = false;
 
+    private static final String SETTINGS_PREFS = "settings";
+    private static final String KEY_CAR_NAME = "iccoa-car-name";
+    private static final String KEY_5G_CHANNEL = "iccoa-5g-channel";
+    private static final String DEFAULT_CAR_NAME = "MiAutoCar";
+
+    /**
+     * 「自动」模式下向手机宣告的 5G 信道白名单。
+     *
+     * <p><b>必须排除 36/5180。</b> 部分手机的 Car+ 车联默认请求 5G 信道 36，而某设备的
+     * P2P 驱动不接受在 5180 MHz 建 GO：
+     * <pre>
+     * wpa_supplicant: P2P: The forced channel for GO (5180 MHz) is not supported for P2P uses
+     * </pre>
+     * 于是 {@code ISupplicantP2pIface.groupAdd} 直接失败，SDK 报 10003，重播多少次都一样。
+     *
+     * <p>ICCOA SDK 的 {@code WifiUtils.updateWifiChannelMaps()} 会用这份数组重建白名单，
+     * {@code selectChannel()} 发现手机请求的 36 不在白名单时，会退到白名单里最小的 5G 信道
+     * ——也就是这里的 149/5745 MHz。
+     *
+     * <p>用户在「连接设置」里选定单个信道后，{@link #allowed5gChannels()} 会只返回那一个。
+     */
+    private static final int[] DEFAULT_5G_CHANNELS = {149, 153, 157, 161, 165};
+
     /** 会话是否正在进行（已连接或已出画）。由连接回调维护，看门狗据此避让。 */
     private volatile boolean sessionActive = false;
+
+    /**
+     * 最近一次主动 {@code stopAdvertise()} 的时间。
+     *
+     * <p>重播必然先停旧广播，SDK 会把还没收尾的那次连接以 {@code reason=6} 回调成
+     * {@code 10008}（{@code ERROR_CONNECT_INNER_FAILED}）。这不是新的故障，却在 UI 上把刚
+     * 收回去的「连接失败」又翻出来，还会把无线失败计数多推一格。记录时间戳，把紧随其后的
+     * 10008 当作自触发收尾忽略。
+     */
+    private volatile long lastStopAdvertiseMs = 0;
+
+    /** 上一次把自定义名称写进哪一份 SDK proxy；重新 init 后 proxy 会变，需要重新应用。 */
+    private Object carNameProxy = null;
+    private String carNameApplied = null;
 
     /**
      * 会话结束后的重新广播。
@@ -258,17 +314,33 @@ public class IccoaManager {
      * abandoned / -19}，画面永久黑掉而声音还在。
      */
     public void setSurface(Surface s) {
+        setSurface(s, 0, 0);
+    }
+
+    /**
+     * Surface 就绪 / 变化，带实际像素尺寸。
+     *
+     * <p>尺寸必须参与判定：{@code startCast(surface, w, h)} 会把解码输出绑到这块 Surface 上。
+     * 若 Surface 尚未完成布局（0/默认尺寸）就起投，随后布局改成真实尺寸，解码器仍按旧尺寸
+     * 工作 —— 画面不刷新（黑屏），手机等不到视频帧，十几秒后主动断开。
+     * 原实现「同一个 Surface 就直接 return」把这种真实尺寸变化吞掉了（#62 / #19）。
+     * 重复的相同尺寸回调仍然跳过；只有尺寸真的变了才 pause + 重绑。
+     */
+    public void setSurface(Surface s, int w, int h) {
+        boolean sized = w > 0 && h > 0;
         if (s != null && s == castSurface && castStarted) {
-            // 同一个 Surface 的重复回调（surfaceChanged 常见）：无需重绑。
-            return;
+            if (!sized || (w == castSurfaceW && h == castSurfaceH)) return;
+            log("Surface 尺寸 " + castSurfaceW + "x" + castSurfaceH + " → " + w + "x" + h + "，重绑以重配解码器");
         }
         if (castStarted) {
             log("Surface 变更 → 先 pauseCast()，再绑定新 Surface");
             pauseCastQuietly();
             castStarted = false;
-            castSurface = null;
+            castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
         }
         this.surface = s;
+        this.castSurfaceW = w;
+        this.castSurfaceH = h;
         castRetry = 0;          // 新 Surface 到位，重试预算重置
         tryStartCast();
     }
@@ -284,6 +356,8 @@ public class IccoaManager {
         if (castStarted) pauseCastQuietly();
         castStarted = false;
         castSurface = null;
+        castSurfaceW = 0;
+        castSurfaceH = 0;
         surface = null;
     }
 
@@ -370,13 +444,15 @@ public class IccoaManager {
         sdkInitialized = false;
         sdkReady = false;
         castStarted = false;
-        castSurface = null;
+        castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
         sessionActive = false;
         lastPinCode = null;
         initCanvasW = 0;
         initCanvasH = 0;
         wirelessFailStreak = ReconnectBackoff.resetStreak();
         lastErrorCode = -1;
+        carNameProxy = null;
+        carNameApplied = null;
     }
 
     private void initSdk(UCarConfig config) {
@@ -414,10 +490,11 @@ public class IccoaManager {
         } catch (Throwable t) {
             log("reAdvertise 重新注册异常: " + t);
         }
+        lastStopAdvertiseMs = System.currentTimeMillis();
         try { adapter.stopAdvertise(); } catch (Throwable t) { log("stopAdvertise(重播前) 异常: " + t); }
         sdkReady = true;
         castStarted = false;
-        castSurface = null;
+        castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
         castRetry = 0;
         lastPinCode = null;
         sessionActive = false;
@@ -456,7 +533,7 @@ public class IccoaManager {
         cancelAutoRefresh();
         sessionActive = false;
         castStarted = false;
-        castSurface = null;
+        castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
         sdkReady = false;
         lastPinCode = null;
         // 保留 sdkInitialized —— init() 进程一次性，重启只走 reAdvertise()。
@@ -476,7 +553,7 @@ public class IccoaManager {
         }
         sessionActive = false;
         castStarted = false;
-        castSurface = null;
+        castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
         lastPinCode = null;
         scheduleReAdvertise();
         scheduleAutoRefresh();
@@ -488,6 +565,7 @@ public class IccoaManager {
 
     private void doAdvertise() {
         if (adapter == null) return;
+        applyCarNameToSdk();
         boolean ok = adapter.startAdvertise();
         log((ok ? "✓ " : "✗ ") + "startAdvertise() = " + ok);
         tryStartCast();
@@ -511,10 +589,12 @@ public class IccoaManager {
             return;
         }
         castRetry = 0;
-        boolean ok = adapter.startCast(s, videoW, videoH);
+        firstFrameSeen = false;
+        boolean ok = adapter.startCast(s, videoW, videoH, surfaceStateListener);
         castStarted = ok;
         castSurface = ok ? s : null;
-        log((ok ? "✓ " : "✗ ") + "startCast(" + videoW + "x" + videoH + ") = " + ok);
+        log((ok ? "✓ " : "✗ ") + "startCast(" + videoW + "x" + videoH + ") = " + ok
+                + " surface=" + castSurfaceW + "x" + castSurfaceH);
         if (ok) {
             main.post(listener::onCastStarted);
         }
@@ -568,7 +648,7 @@ public class IccoaManager {
                     // 车机并触发一次全新配对（新的 onPinCode）。
                     sessionActive = false;
                     castStarted = false;
-                    castSurface = null;
+                    castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
                     lastPinCode = null;
                     scheduleReAdvertise();
                     scheduleAutoRefresh();
@@ -587,12 +667,17 @@ public class IccoaManager {
                     // 失败 / 需要用户干预（parameter 是错误码）。会话没建立，重播一次把手机叫回来。
                     // 但无线建链类失败（10003/10006/10008）说明 P2P 组正在 teardown，此时固定
                     // 1.2 秒硬撞会把共用射频越推越乱 —— 按连续次数指数退避，给回收留出窗口。
+                    if (parameter == 10008
+                            && System.currentTimeMillis() - lastStopAdvertiseMs < 1500L) {
+                        log("忽略自触发 10008（重播 stopAdvertise 的收尾回调，不计入失败）");
+                        break;
+                    }
                     lastErrorCode = parameter;
                     wirelessFailStreak = ReconnectBackoff.streakAfterFailure(wirelessFailStreak, parameter);
                     log("✗ 连接失败，错误码 " + parameter + " → 重播以重新触发配对");
                     sessionActive = false;
                     castStarted = false;
-                    castSurface = null;
+                    castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
                     lastPinCode = null;
                     scheduleReAdvertise();
                     scheduleAutoRefresh();
@@ -605,14 +690,14 @@ public class IccoaManager {
                     cancelReAdvertise();
                     cancelAutoRefresh();
                     castStarted = false;
-                    castSurface = null;
+                    castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
                     main.post(IccoaManager.this::tryStartCast);
                     break;
 
                 case ST_WFD_STOPPED:
                     // 通道停了但会话可能还活着（手机会重开），只复位 cast，不动 phase。
                     castStarted = false;
-                    castSurface = null;
+                    castSurface = null; castSurfaceW = 0; castSurfaceH = 0;
                     break;
 
                 case ST_PHONE_DESKTOP:
@@ -692,6 +777,80 @@ public class IccoaManager {
     // 配置构造（SDK 硬校验，越界即抛）
     // ==================================================================
 
+    private SharedPreferences settingsPrefs() {
+        return appCtx.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE);
+    }
+
+    private String carName() {
+        String value = settingsPrefs().getString(KEY_CAR_NAME, DEFAULT_CAR_NAME);
+        if (value == null) return DEFAULT_CAR_NAME;
+        value = value.trim();
+        if (value.isEmpty()) return DEFAULT_CAR_NAME;
+        return value.length() > 20 ? value.substring(0, 20) : value;
+    }
+
+    private int[] allowed5gChannels() {
+        int channel = settingsPrefs().getInt(KEY_5G_CHANNEL, 0);
+        if (channel >= 36 && channel <= 165) return new int[]{channel};
+        return DEFAULT_5G_CHANNELS;
+    }
+
+    private String channelSummary() {
+        int channel = settingsPrefs().getInt(KEY_5G_CHANNEL, 0);
+        return (channel >= 36 && channel <= 165)
+                ? String.valueOf(channel)
+                : "自动（149/153/157/161/165）";
+    }
+
+    /**
+     * SDK 的 Device.getPName()/getShortName() 写死返回 MiAutoCar。UCarConnectProxy 在构造时
+     * 把这两个值缓存到 mCarName/mCarShortName，之后 startAdvertise 会把它们放进 BLE 广播的
+     * car_name/car_short_name extras。这里在每次广播前用反射覆盖，避免改 SDK dex 或 ccd.data。
+     */
+    private void applyCarNameToSdk() {
+        if (adapter == null) return;
+        String name = carName();
+        try {
+            Field proxyField = UCarAdapter.class.getDeclaredField("mConnectProxy");
+            proxyField.setAccessible(true);
+            Object proxy = proxyField.get(adapter);
+            if (proxy == null) return;
+            if (proxy == carNameProxy && name.equals(carNameApplied)) return;
+            setStringField(proxy, "mCarName", name);
+            setStringField(proxy, "mCarShortName", name);
+            // init() 期间 SDK 已经把旧名字通过 Intent 送进 ShareLinkService；只改 proxy 字段
+            // 不会更新已经在跑的 BLE 服务。重新走一次 bindConnectService()，让服务收到新的
+            // car_name/car_short_name，随后 startAdvertise() 才会把新名字写进扫描响应。
+            try {
+                Method bind = proxy.getClass().getDeclaredMethod("bindConnectService");
+                bind.setAccessible(true);
+                bind.invoke(proxy);
+            } catch (Throwable t) {
+                log("同步 ShareLinkService 名称失败：" + t);
+            }
+            carNameProxy = proxy;
+            carNameApplied = name;
+            log("车机名称已应用：" + name);
+        } catch (Throwable t) {
+            log("应用车机名称失败：" + t);
+        }
+    }
+
+    private static void setStringField(Object target, String name, String value) throws Exception {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
+    /** 用户在「连接设置」里保存名称/频段后，拆掉 SDK 重新 init，让新 UCarConfig 生效。 */
+    public void reloadConfig() {
+        log("=== 应用 ICCOA 名称/频段设置，重启 SDK ===");
+        main.post(() -> {
+            deinitAdapter();
+            start();
+        });
+    }
+
     private UCarConfig buildConfig() {
         byte[] carId = generateCarId();
         if (carId == null || carId.length != 6) {
@@ -715,6 +874,7 @@ public class IccoaManager {
 
         log("通道声明：P2P=true SoftAP=" + SUPPORT_SOFT_AP
                 + (SUPPORT_SOFT_AP ? "" : "（侧载 APK 拿不到热点权限，见 SUPPORT_SOFT_AP 注释）"));
+        log("车机名称：" + carName() + "；5G 信道：" + channelSummary());
 
         return new UCarConfig.Builder()
                 .setCarBrMac(carId)                  // 必须恰好 6 字节
@@ -727,6 +887,7 @@ public class IccoaManager {
                 .setVideoDisplayHeight(vh)
                 .setSupportP2P(true)
                 .setSupportSoftAP(SUPPORT_SOFT_AP)
+                .setAllowed5gChannels(allowed5gChannels())
                 .setSupportCamera(false)
                 .setSupportHevc(false)
                 .setSupportMic(true)

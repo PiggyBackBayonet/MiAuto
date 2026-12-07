@@ -888,6 +888,14 @@
     <string name="setup_not_set">غير محدد</string>
     <string name="setup_intro">إعداد واحد، وجاهز للرحلة القادمة.</string>
     <string name="setup_saved_details_hint">تظل بياناتك محفوظة. تُطبق التغييرات عند الاتصال التالي.</string>
+    <string name="setup_iccoa_card">ICCOA CarLink (عرض الهاتف)</string>
+    <string name="setup_iccoa_name_label">اسم السيارة الظاهر على الهاتف</string>
+    <string name="setup_iccoa_name_save">حفظ الاسم</string>
+    <string name="setup_iccoa_name_invalid">أدخل من 1 إلى 20 حرفًا (UTF-8 حتى 32 بايتًا)</string>
+    <string name="setup_iccoa_band_label">نطاق 5 جيجاهرتز (القناة)</string>
+    <string name="setup_iccoa_band_auto">تلقائي</string>
+    <string name="setup_iccoa_band_hint">برنامج P2P في هذه الوحدة يرفض القناة 36/5180؛ الوضع التلقائي يستخدم 149. تتم إعادة تشغيل CarLink بعد التغيير.</string>
+    <string name="setup_iccoa_saved">تم الحفظ. جارٍ إعادة تشغيل CarLink…</string>
     <string name="setup_choose_connection">1 · اختر طريقة الاتصال</string>
     <string name="setup_built_in_car_hotspot">نقطة اتصال السيارة المدمجة</string>
     <string name="setup_car_hotspot_hint">استخدم نقطة اتصال السيارة. اختر 5 غيغاهرتز في إعداداتها إن توفر.</string>
