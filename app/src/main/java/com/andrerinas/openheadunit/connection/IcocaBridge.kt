@@ -128,6 +128,12 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
         _state.update { it.copy(pinCode = null) }
     }
 
+    /** Rebuilds the SDK config after the user changes the advertised car name or P2P channel. */
+    fun applyIccoaSettings() {
+        AppLog.i("ICCOA: applyIccoaSettings()")
+        manager.reloadConfig()
+    }
+
     /** Native screen size handed to the SDK; drives the negotiated stream resolution. */
     fun setScreenSize(width: Int, height: Int) = manager.setScreenSize(width, height)
 
@@ -136,6 +142,10 @@ class IcocaBridge(context: Context) : IccoaManager.Listener {
      * surface (re-bind, pausing the old one first) or a repeated callback for the same one.
      */
     fun setSurface(surface: Surface) = manager.setSurface(surface)
+
+    /** Same, with the laid-out pixel size so a real resize re-configures the decoder. */
+    fun setSurface(surface: Surface, width: Int, height: Int) =
+        manager.setSurface(surface, width, height)
 
     /** Surface gone: let the SDK stop writing before the BufferQueue is recycled. */
     fun onSurfaceDestroyed() = manager.onSurfaceDestroyed()
