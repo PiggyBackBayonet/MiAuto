@@ -889,6 +889,14 @@
     <string name="setup_not_set">未设置</string>
     <string name="setup_intro">一次设置，下次出行即可使用。</string>
     <string name="setup_saved_details_hint">信息会保持保存。更改将在下次连接时生效。</string>
+    <string name="setup_iccoa_card">ICCOA CarLink（手机投屏）</string>
+    <string name="setup_iccoa_name_label">手机看到的车机名称</string>
+    <string name="setup_iccoa_name_save">保存名称</string>
+    <string name="setup_iccoa_name_invalid">请输入 1-20 个字符（UTF-8 不超过 32 字节）</string>
+    <string name="setup_iccoa_band_label">5G 频段（信道）</string>
+    <string name="setup_iccoa_band_auto">自动</string>
+    <string name="setup_iccoa_band_hint">本机 P2P 驱动不接受 36/5180；自动会使用 149。修改后 SDK 会重启。</string>
+    <string name="setup_iccoa_saved">已保存，正在重启 CarLink…</string>
     <string name="setup_choose_connection">1 · 选择连接方式</string>
     <string name="setup_built_in_car_hotspot">车载热点</string>
     <string name="setup_car_hotspot_hint">使用车辆自带的热点。如支持，请在车辆设置中选择 5 GHz。</string>
