@@ -898,6 +898,14 @@
     <string name="setup_not_set">Sin configurar</string>
     <string name="setup_intro">Configúralo una vez y prepárate para el próximo viaje.</string>
     <string name="setup_saved_details_hint">Tus datos se guardan. Los cambios se aplican en la próxima conexión.</string>
+    <string name="setup_iccoa_card">ICCOA CarLink (proyección del teléfono)</string>
+    <string name="setup_iccoa_name_label">Nombre del coche mostrado en el teléfono</string>
+    <string name="setup_iccoa_name_save">Guardar nombre</string>
+    <string name="setup_iccoa_name_invalid">Introduce de 1 a 20 caracteres (UTF-8 hasta 32 bytes)</string>
+    <string name="setup_iccoa_band_label">Banda 5G (canal)</string>
+    <string name="setup_iccoa_band_auto">Automático</string>
+    <string name="setup_iccoa_band_hint">El controlador P2P de esta unidad rechaza el canal 36/5180; Automático usa el 149. El SDK se reinicia al cambiar.</string>
+    <string name="setup_iccoa_saved">Guardado. Reiniciando CarLink…</string>
     <string name="setup_choose_connection">1 · Elige la conexión</string>
     <string name="setup_built_in_car_hotspot">Punto de acceso integrado del coche</string>
     <string name="setup_car_hotspot_hint">Usa el punto de acceso del coche. Selecciona 5 GHz en sus ajustes si está disponible.</string>
