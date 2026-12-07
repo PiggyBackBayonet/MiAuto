@@ -54,15 +54,18 @@ class IcocaProjectionActivity : AppCompatActivity() {
         view.holder.addCallback(
             object : SurfaceHolder.Callback {
                 override fun surfaceCreated(holder: SurfaceHolder) {
+                    // Do not bind here: the surface has not been laid out yet, so the decoder
+                    // would be configured for a 0/default size. surfaceChanged follows with
+                    // the real size; that is the point to bind.
                     AppLog.i("ICCOA projection: surfaceCreated")
-                    bridge.setSurface(holder.surface)
                 }
 
                 override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                     AppLog.i("ICCOA projection: surfaceChanged ${width}x$height")
-                    // Re-bind on every change: a size change tears the surface down underneath the
-                    // SDK, and the stale reference would otherwise keep receiving frames.
-                    bridge.setSurface(holder.surface)
+                    if (width <= 0 || height <= 0) return
+                    // Bind with the real size; a genuine resize re-configures the decoder instead
+                    // of leaving it writing into a resized (and now black) buffer queue.
+                    bridge.setSurface(holder.surface, width, height)
                 }
 
                 override fun surfaceDestroyed(holder: SurfaceHolder) {
