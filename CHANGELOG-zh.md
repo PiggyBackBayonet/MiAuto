@@ -1,3 +1,38 @@
+# MiAuto 0.1.4 — 2026-12-07
+
+## 安装不再与 DiAuto 派生包冲突（#4）
+
+`AndroidManifest.xml` 原先声明了 `signature` 级的
+`com.andrerinas.openheadunit.permission.NAVIGATION_UPDATE`。contract 模块里的
+`HeadUnit.packageName` 却是 `com.andrerinas.headunitrevived`
+（`contract/.../HeadUnitIntent.kt:15`），所以车上已装该应用时，MiAuto 会报
+`INSTALL_FAILED_DUPLICATE_PERMISSION` 装不上（#4 有 logcat）。现已移除这条自定义 `<permission>`，
+`AapNavigationHelper` 在所有构建类型下只用同一个权限常量。发布包的 `aapt dump permissions` 已确认无自定义权限。
+
+## 可选 5 GHz 信道，不再强推 36（#46/#55/#45）
+
+采纳 PR #59：连接设置页新增 ICCOA 卡片，可改手机看到的车机名，并选择 5 GHz P2P 信道
+（自动 / 149 / 153 / 157 / 161 / 165）。自动模式排除 36/5180 —— 部分车机 P2P 驱动拒绝把它当
+GO 信道，表现为 SDK 错误码 10003。自己 `stopAdvertise()` 触发的 10008 在 1.5 秒内忽略，
+不再被计成一次新的无线失败。改动后重建 SDK 配置。
+
+## Surface 尺寸变化会重配解码器（#62/#19/#53）
+
+摘取 zslgod/MiAuto（AGPL-3.0）的这部分：`surfaceCreated` 不再绑定尚未布局的 Surface；
+`surfaceChanged` 把真实像素尺寸传给 `setSurface(surface, w, h)`。同一块 Surface 尺寸真变时会
+先 pause 再重绑，而不是被「同一个 Surface」分支吞掉；`startCast` 改用带
+`IAppSurfaceStateListener` 的四参重载，诊断里能区分「链路通了」和「首帧真的出来」。
+该 fork 的显示比例 / 黑边部分**没有**采纳。
+
+## 已验证 / 未验证
+
+已验证：727 个单测全绿；本地化检查（966 条 × 4 语言）；`assembleGithubRelease` 通过；
+`aapt dump permissions` 无自定义权限；versionCode 5 / versionName 0.1.4；签名证书 SHA-256
+`2dbd314e…c3373` 与 0.1.0–0.1.3 一致。
+
+未验证：**没有真机 / 真手机端到端**。5 GHz 信道、车机名反射、会话中旋转仍需实车回归。
+PR #59 作者称在自己的测试机上用信道 153 跑到 100%，这是作者的证据，不是本项目的验证。
+
 # MiAuto 0.1.3 — 2026-11-03
 
 ## 协商画布在非 1920x720 的屏幕上一直是错的
